@@ -75,72 +75,30 @@ Use a dedicated Slack app for Conduit. Enabling
 [PKCE](https://docs.slack.dev/authentication/using-pkce/) makes a Slack app a public
 client and is not normally reversible, so do not reuse an unrelated production app.
 
-The quickest reproducible setup is an app manifest:
+**Reinstalling Conduit?** Reuse your existing Conduit Desktop app from the
+[Slack dashboard](https://api.slack.com/apps). Its scopes and event subscriptions
+stay in Slack. If the keyring still has your credentials, check the connection
+before generating another token.
 
-1. Open the [Slack app dashboard](https://api.slack.com/apps).
-2. Choose **Create New App**, then **From an app manifest**, and select the workspace
-   you want Conduit to use.
-3. Paste the manifest below, review the requested access, and create the app.
+**[Create Conduit Desktop in Slack ↗][slack-setup]**
 
-```json
-{
-  "display_information": {
-    "name": "Conduit Desktop"
-  },
-  "oauth_config": {
-    "redirect_urls": [
-      "http://127.0.0.1:8934/callback"
-    ],
-    "scopes": {
-      "user": [
-        "channels:read",
-        "channels:history",
-        "channels:write",
-        "groups:read",
-        "groups:history",
-        "groups:write",
-        "im:read",
-        "im:history",
-        "im:write",
-        "mpim:read",
-        "mpim:history",
-        "mpim:write",
-        "users:read",
-        "users:read.email",
-        "users.profile:read",
-        "users.profile:write",
-        "usergroups:read",
-        "emoji:read",
-        "chat:write",
-        "search:read",
-        "stars:read",
-        "stars:write",
-        "reactions:read",
-        "reactions:write",
-        "files:read",
-        "files:write"
-      ]
-    },
-    "pkce_enabled": true
-  },
-  "settings": {
-    "org_deploy_enabled": false,
-    "socket_mode_enabled": false,
-    "token_rotation_enabled": false
-  }
-}
-```
+For a new app, follow the link, choose your workspace, review access and confirm.
+Slack preloads Conduit's user permissions, PKCE callback, Socket Mode and event
+subscriptions. No download or Slack CLI is required.
 
-4. In the Slack app's **Basic Information** page, copy its **Client ID**. Conduit
-   does not need the client secret or a bot token.
-5. Start Conduit, enter the Client ID, choose **Connect Workspace**, approve the
-   user-token grant in your browser, and return to Conduit.
+[slack-setup]: https://api.slack.com/apps?new_app=1&manifest_json=%7B%22display_information%22%3A%7B%22name%22%3A%22Conduit+Desktop%22%7D%2C%22oauth_config%22%3A%7B%22redirect_urls%22%3A%5B%22http%3A%2F%2F127.0.0.1%3A8934%2Fcallback%22%5D%2C%22scopes%22%3A%7B%22user%22%3A%5B%22channels%3Aread%22%2C%22channels%3Ahistory%22%2C%22channels%3Awrite%22%2C%22groups%3Aread%22%2C%22groups%3Ahistory%22%2C%22groups%3Awrite%22%2C%22im%3Aread%22%2C%22im%3Ahistory%22%2C%22im%3Awrite%22%2C%22mpim%3Aread%22%2C%22mpim%3Ahistory%22%2C%22mpim%3Awrite%22%2C%22users%3Aread%22%2C%22users%3Aread.email%22%2C%22users.profile%3Aread%22%2C%22users.profile%3Awrite%22%2C%22usergroups%3Aread%22%2C%22emoji%3Aread%22%2C%22chat%3Awrite%22%2C%22search%3Aread%22%2C%22stars%3Aread%22%2C%22stars%3Awrite%22%2C%22reactions%3Aread%22%2C%22reactions%3Awrite%22%2C%22files%3Aread%22%2C%22files%3Awrite%22%5D%7D%2C%22pkce_enabled%22%3Atrue%7D%2C%22settings%22%3A%7B%22socket_mode_enabled%22%3Atrue%2C%22event_subscriptions%22%3A%7B%22user_events%22%3A%5B%22message.channels%22%2C%22message.groups%22%2C%22message.im%22%2C%22message.mpim%22%2C%22reaction_added%22%2C%22reaction_removed%22%2C%22user_change%22%2C%22user_huddle_changed%22%2C%22channel_archive%22%2C%22channel_created%22%2C%22channel_deleted%22%2C%22channel_left%22%2C%22channel_rename%22%2C%22channel_unarchive%22%2C%22group_archive%22%2C%22group_left%22%2C%22group_rename%22%2C%22group_unarchive%22%2C%22im_created%22%2C%22member_joined_channel%22%2C%22member_left_channel%22%2C%22file_change%22%2C%22file_deleted%22%5D%7D%2C%22org_deploy_enabled%22%3Afalse%2C%22token_rotation_enabled%22%3Afalse%7D%7D
 
-The manifest requests user scopes for conversation discovery and history, sending
-messages and read markers, people and status data, search, stars, reactions, emoji,
-and files. It requests no bot scopes. To configure an existing app manually, add the
-same redirect URL, enable PKCE, and add the manifest's entries under
-**OAuth & Permissions > User Token Scopes**.
+If Slack opens a blank form, choose **Create New App → From an app manifest → JSON**
+and paste [conduit-slack.json](docs/conduit-slack.json). A [standalone setup
+page](docs/Conduit-Setup.html) is also included for offline reference.
+
+Copy the **Client ID** from **Basic Information** into Conduit, choose
+**Connect Workspace** and approve access. Finish the
+[Socket Mode token setup](#optional-realtime-updates) for live delivery.
+The manifest enables subscriptions automatically. No bot or client secret is needed.
+
+Maintainers can regenerate the link and both files with `python3 scripts/conduit-setup.py`
+and check for drift with `python3 scripts/conduit-setup.py --check`.
 
 If Conduit adds scopes in a later release, update the Slack app, sign out, and
 reconnect so Slack can extend the grant.
@@ -255,28 +213,18 @@ release changes.
 
 ## Optional realtime updates
 
-OAuth workspaces work without Socket Mode through cached state, manual refresh, and
-direct Web API calls. To add live message, reaction, profile, huddle, and conversation
-updates:
+The setup page configures Socket Mode and user events for a new Slack app.
+For an older app, enable [Socket Mode](https://docs.slack.dev/apis/events-api/using-socket-mode/)
+and merge any missing `settings.event_subscriptions.user_events` from the
+[manifest](docs/conduit-slack.json) into the app's existing user subscriptions.
+Save changes and reinstall the Slack app if prompted.
 
-1. In the same Slack app, open **Socket Mode** and enable it.
-2. Under **Basic Information > App-Level Tokens**, generate a token with the
-   `connections:write` scope.
-3. Under **Event Subscriptions > Subscribe to events on behalf of users**, add the
-   events Conduit currently consumes:
-
-   ```text
-   message.channels, message.groups, message.im, message.mpim
-   reaction_added, reaction_removed
-   user_change, user_huddle_changed
-   channel_archive, channel_created, channel_deleted, channel_left
-   channel_rename, channel_unarchive
-   group_archive, group_joined, group_left, group_rename, group_unarchive
-   im_created, member_joined_channel, member_left_channel, mpim_open
-   ```
-
-4. Paste the app-level token into **Preferences > Realtime updates** and restart
-   Conduit. Tokens entered there are stored in the system keyring.
+1. In **Basic Information → App-Level Tokens**, generate an app token with
+   `connections:write` if you do not already have one for this device.
+2. Paste it directly into **Conduit → Preferences → Realtime updates**, apply
+   and restart Conduit. The system keyring stores the token.
+3. Check for **Online using Socket Mode**. Verify that an incoming DM and a
+   channel message arrive without pressing F5.
 
 Browser-session workspaces use their browser WebSocket automatically and do not need
 an app-level token.
